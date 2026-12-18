@@ -1,5 +1,7 @@
 # Insider Cluster-Buy Radar
 
+[![Tests](https://github.com/Mohammed-Zakee/insider-cluster-radar/actions/workflows/tests.yml/badge.svg)](https://github.com/Mohammed-Zakee/insider-cluster-radar/actions/workflows/tests.yml)
+
 Watches **SEC Form 4** filings and sends an alert when **several executives or directors of the same company buy its stock on the open market within a short window**: a *cluster buy*.
 
 Insiders sell for many reasons (taxes, buying a house, diversifying). They **buy** with their own money mostly for one reason: they think the shares are cheap. When three or more of them do it at once, that's one of the most closely studied signals in insider-trading research.
