@@ -44,3 +44,36 @@ def test_store_dedupes(tmp_path):
     assert save_trades(eng, df) == len(df)
     assert save_trades(eng, df) == 0
     assert len(load_trades(eng)) == len(df)
+
+
+def test_edgar_client_retries_rate_limits_and_reports_unknown_tickers(monkeypatch):
+    from radar import edgar
+
+    class Resp:
+        def __init__(self, status, payload=None):
+            self.status_code, self._payload, self.headers = status, payload, {"Retry-After": "0"}
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise edgar.requests.HTTPError(str(self.status_code))
+
+    calls = []
+    responses = [Resp(429), Resp(200, {"0": {"ticker": "ABC", "cik_str": 123}})]
+
+    class Session:
+        headers = {}
+
+        def get(self, url, timeout):
+            calls.append(url)
+            return responses.pop(0)
+
+    monkeypatch.setattr(edgar.time, "sleep", lambda s: None)
+    ed = edgar.Edgar(user_agent="Test test@example.com")
+    ed.s = Session()
+    assert ed.cik("abc") == 123 and len(calls) == 2  # retried once after the 429
+    import pytest
+    with pytest.raises(LookupError):
+        ed.cik("NOPE")

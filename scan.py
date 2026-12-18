@@ -7,6 +7,7 @@
 import argparse
 
 import pandas as pd
+import requests
 
 from radar import ClusterRule, find_clusters, parse_form4
 from radar.store import engine, load_trades, save_clusters, save_trades
@@ -33,11 +34,15 @@ def main():
         from radar.edgar import Edgar
         tickers = list(args.tickers)
         if args.tickers_file:
-            tickers += [t.strip() for t in open(args.tickers_file) if t.strip()]
+            with open(args.tickers_file) as fh:  # one ticker per line; '#' starts a comment
+                tickers += [line.split("#")[0].strip() for line in fh if line.split("#")[0].strip()]
         ed = Edgar()
         for t in tickers:
             print(f"scanning {t}…")
-            trades += ed.form4_trades(t, args.since)
+            try:
+                trades += ed.form4_trades(t, args.since)
+            except (LookupError, requests.RequestException) as e:  # one bad ticker shouldn't stop the scan
+                print(f"  skip {t}: {e}")
 
     df = pd.DataFrame([t.to_dict() for t in trades])
     eng = engine(args.db or ("sqlite:///demo_radar.db" if args.demo else None))

@@ -25,16 +25,25 @@ class Edgar:
         self.pause = pause
         self._tickers = None
 
-    def get(self, url):
-        time.sleep(self.pause)
-        r = self.s.get(url, timeout=30)
-        r.raise_for_status()
-        return r
+    def get(self, url, retries: int = 3):
+        """GET with pacing, plus backoff on rate limiting (429) and transient server errors."""
+        for attempt in range(retries + 1):
+            time.sleep(self.pause)
+            r = self.s.get(url, timeout=30)
+            if r.status_code in (429, 500, 502, 503, 504) and attempt < retries:
+                wait = r.headers.get("Retry-After")
+                time.sleep(float(wait) if wait and wait.isdigit() else 2 ** attempt)
+                continue
+            r.raise_for_status()
+            return r
 
     def cik(self, ticker: str) -> int:
         if self._tickers is None:
             self._tickers = {v["ticker"].upper(): int(v["cik_str"]) for v in self.get(TICKERS_URL).json().values()}
-        return self._tickers[ticker.upper()]
+        try:
+            return self._tickers[ticker.upper()]
+        except KeyError:
+            raise LookupError(f"{ticker} is not in the SEC ticker list") from None
 
     def form4_trades(self, ticker: str, since: str) -> list[InsiderTrade]:
         """All open-market purchases reported on Form 4 since a date (YYYY-MM-DD)."""
